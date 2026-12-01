@@ -926,7 +926,11 @@ export default function NodeRenderer({ node, editable = false }: NodeRendererPro
       if (/^\d+$/.test(height)) height += 'px';
       const objectFit = getStyle('object-fit', 'cover');
       const objectPosition = getStyle('object-position', 'center');
-      return `\n\n<div style="width: 100%; max-width: 100%; margin: 0 auto 20px; overflow: hidden;"><img src="${url.trim()}" alt="Header Image" style="width: 100%; max-width: 100%; height: ${height}; object-fit: ${objectFit}; object-position: ${objectPosition}; display: block; border-radius: 8px; margin: 0;" /></div>\n\n`;
+      // The height is a ceiling, not a fixed size (Tor Arne, 2026-12-01): the image follows the width with its own
+      // proportions, so a narrow page (the /view in the vegr.ai chat panel, a phone) shows the WHOLE image instead of
+      // cutting its sides off. Only where the full-width image would be taller than the height is it cut to it.
+      const maxHeight = height === 'auto' ? 'none' : height;
+      return `\n\n<div style="width: 100%; max-width: 100%; margin: 0 auto 20px; overflow: hidden;"><img src="${url.trim()}" alt="Header Image" style="width: 100%; max-width: 100%; height: auto; max-height: ${maxHeight}; object-fit: ${objectFit}; object-position: ${objectPosition}; display: block; border-radius: 8px; margin: 0;" /></div>\n\n`;
     });
 
     // Handle [SECTION | background-color:'...'; color:'...'; text-align:'...'; ...]...[END SECTION]
