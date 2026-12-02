@@ -49,15 +49,17 @@
    the chrome carries print:hidden in App.tsx. Print is always light, whatever the screen theme. */
 @media print {
   /* The page draws its own header and footer (Tor Arne, 2026-12-02): Chrome then leaves out its
-     own date, title and URL (which carried the graph id), so the print says VEGR.AI and a page
-     number only. Tested with Chrome 158's PDF output. */
+     own date, title and URL (which carried the graph id), so the print shows the VEGR.AI logo
+     (vegr.ai/logo-512.png, scaled to 160 px) and a page number only. Tested with Chrome 158's
+     PDF output. */
   @page {
-    margin: 16mm 14mm;
+    margin: 18mm 14mm 16mm;
     @top-center {
-      content: "VEGR.AI";
-      font: 600 9pt "Inter", ui-sans-serif, system-ui, sans-serif;
-      letter-spacing: 0.08em;
-      color: #3f3f46;
+      content: "";
+      background: url("./assets/vegr-ai-logo.png") center / contain no-repeat;
+      width: 9mm;
+      height: 9mm;
+      margin-top: 5mm;
     }
     @bottom-right {
       content: counter(page) " / " counter(pages);

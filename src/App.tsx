@@ -32,6 +32,11 @@ import { ViewPasswordGate, isGraphPasswordProtected, hasGraphPasswordSession } f
 import { useStore } from './store/useStore';
 import { GraphThumbnail } from './components/GraphThumbnail';
 import { LogOut } from 'lucide-react';
+import printLogoUrl from './assets/vegr-ai-logo.png';
+
+// The print header logo (index.css @page) is fetched only when printing starts; load it now so the
+// print dialog's first preview already has it.
+if (typeof Image !== 'undefined') new Image().src = printLogoUrl;
 
 // An Image section carries its picture as markdown in `info`, so "has an image"
 // means the content references one — an empty one is a blank card otherwise.
