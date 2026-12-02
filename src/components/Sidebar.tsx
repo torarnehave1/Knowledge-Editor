@@ -1,4 +1,5 @@
 
+import { BUILD_COMMIT, buildTimeLabel, versionLabel } from '../version';
 import { Plus, Code, Eye, Settings, Sparkles, Bot, MessageSquare, Trash2, Edit3, Globe } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { useState } from 'react';
@@ -47,7 +48,15 @@ export default function Sidebar() {
           />
           <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{brand.name}</h1>
         </div>
-        <p className="text-xs text-zinc-500 font-medium mb-4">{brand.tagline}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4">
+          <p className="text-xs text-zinc-500 font-medium">{brand.tagline}</p>
+          <span
+            className="flex-none px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-[10px] font-mono text-zinc-500 dark:text-zinc-400"
+            title={`Deployed version: commit ${BUILD_COMMIT || 'unknown'}, built ${buildTimeLabel()}`}
+          >
+            {versionLabel()}
+          </span>
+        </div>
         <button
           onClick={() => setIsNewGraphModalOpen(true)}
           className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-500 hover:brightness-110 transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
