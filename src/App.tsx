@@ -330,8 +330,33 @@ export default function App() {
     : null;
 
   if (isViewMode) {
+    // Print button on /view (Tor Arne, 2026-12-02): the browser's print dialog, which also saves
+    // as PDF; the file is named after the graph title. Not in the vegr.ai chat frame (embed=1) or
+    // on a single-node view (nodeId), which are parts of another page.
+    const canPrintView = !embedded && !onlyNodeId && !isLoading && !error && !viewLocked && currentGraphId === graphId && doc.nodes.length > 0;
+    const printView = () => {
+      const prevTitle = document.title;
+      document.title = (doc.metadata?.title || 'Document').replace(/[\\/:*?"<>|]+/g, '-').trim();
+      const restore = () => {
+        window.removeEventListener('afterprint', restore);
+        document.title = prevTitle;
+      };
+      window.addEventListener('afterprint', restore);
+      window.print();
+    };
     return (
-      <div className="min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-y-auto p-8">
+      <div className="print-root min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-y-auto p-8">
+        {canPrintView && (
+          <button
+            onClick={printView}
+            className="print:hidden fixed top-4 right-4 z-20 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 shadow-sm transition-all"
+            title="Print, or save as PDF from the dialog"
+            aria-label="Print"
+          >
+            <Printer size={16} />
+            Print
+          </button>
+        )}
         <div className="max-w-4xl mx-auto space-y-8">
           {viewNeedsLogin && !localStorage.getItem('emailVerificationToken') ? (
             // Refused because nobody is signed in: a private graph (or one stored in a World)
@@ -379,7 +404,7 @@ export default function App() {
                 .map((node) => {
                   const closed = isNodeCollapsed(node) !== viewToggled.has(node.id);
                   return (
-                  <div key={node.id} className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm">
+                  <div key={node.id} className="print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-[8mm] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm">
                     {isNodeCollapsed(node) ? (
                       <button
                         onClick={() => toggleInView(node.id)}
