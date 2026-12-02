@@ -43,3 +43,52 @@
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-zinc-300 dark:bg-zinc-700;
 }
+
+/* Print / Save as PDF (2026-12-02): only the document prints. The app is a fixed-height shell
+   with its own scroll area, so in print every .print-root lets its content run over the pages;
+   the chrome carries print:hidden in App.tsx. Print is always light, whatever the screen theme. */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .print-root {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .print-root * {
+    color-scheme: light;
+  }
+  .print-node {
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+  .print-node > div {
+    padding: 0 0 8mm !important;
+  }
+  h1, h2, h3, h4 {
+    break-after: avoid;
+  }
+  tr, img, figure, pre, blockquote {
+    break-inside: avoid;
+  }
+}
+
+/* A dark system theme keeps its dark: colours in print (prefers-color-scheme does not change for
+   the printer): turn the document back to dark ink on white. */
+@media print and (prefers-color-scheme: dark) {
+  .print-root *:not(svg *) {
+    color: #18181b !important;
+    background-color: transparent !important;
+    border-color: #e4e4e7 !important;
+  }
+}

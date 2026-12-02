@@ -1,7 +1,7 @@
 import { sortNodesByOrder } from './utils/nodeOrder';
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Edit2, Trash2, MoreHorizontal, ChevronUp, ChevronDown, ChevronRight, Eye, EyeOff, Code, Plus, Save, Loader2, Database, List, Check, AlertCircle, X, Search, Activity, RotateCcw, Globe, History, Star, ImageOff, Rocket, CheckCircle2 } from 'lucide-react';
+import { Edit2, Trash2, MoreHorizontal, ChevronUp, ChevronDown, ChevronRight, Eye, EyeOff, Code, Plus, Save, Loader2, Database, List, Check, AlertCircle, X, Search, Activity, RotateCcw, Globe, History, Star, ImageOff, Rocket, CheckCircle2, Printer, FileDown } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -405,21 +405,40 @@ export default function App() {
     );
   }
 
+  // Print / Save as PDF (Tor Arne, 2026-12-02): both use the browser's print dialog on the
+  // Preview of the document; index.css hides the app chrome in print. "Save as PDF" names the
+  // file after the graph title (the browser takes the PDF filename from document.title). From the
+  // Editor it switches to Preview for the print and back afterwards.
+  const printDocument = (asPdf: boolean) => {
+    const prevMode = viewMode;
+    const prevTitle = document.title;
+    if (asPdf) document.title = (doc.metadata?.title || 'Document').replace(/[\\/:*?"<>|]+/g, '-').trim();
+    const restore = () => {
+      window.removeEventListener('afterprint', restore);
+      document.title = prevTitle;
+      if (prevMode !== 'preview') setViewMode(prevMode);
+    };
+    window.addEventListener('afterprint', restore);
+    if (prevMode !== 'preview') setViewMode('preview');
+    // Let the preview render and the section fade-in animations finish before the dialog opens.
+    window.setTimeout(() => window.print(), prevMode === 'preview' ? 50 : 700);
+  };
+
   if (!user) {
     return <Login />;
   }
 
   return (
-    <div className="flex flex-col h-dvh max-md:font-ui bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-hidden">
-      <div className="flex-shrink-0 hidden md:flex items-center justify-end border-b border-slate-800 bg-slate-900 px-4 py-2 text-slate-100 z-50">
+    <div className="print-root flex flex-col h-dvh max-md:font-ui bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-hidden">
+      <div className="print:hidden flex-shrink-0 hidden md:flex items-center justify-end border-b border-slate-800 bg-slate-900 px-4 py-2 text-slate-100 z-50">
         <ScreenRecorder />
       </div>
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+      <div className="print-root flex flex-1 overflow-hidden">
+        <div className="contents print:hidden"><Sidebar /></div>
 
-        <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <MobileHeader />
-        <header className="h-16 border-b border-zinc-200 dark:border-zinc-800 hidden md:flex items-center justify-between px-8 bg-white dark:bg-zinc-950 z-10">
+        <main className="print-root flex-1 flex flex-col overflow-hidden min-w-0">
+        <div className="contents print:hidden"><MobileHeader /></div>
+        <header className="print:hidden h-16 border-b border-zinc-200 dark:border-zinc-800 hidden md:flex items-center justify-between px-8 bg-white dark:bg-zinc-950 z-10">
           <div className="flex items-center gap-4">
             <div className="flex bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
               <button
@@ -546,6 +565,26 @@ export default function App() {
                 {doc.metadata?.publicationState === 'published' ? <CheckCircle2 size={18} /> : <Rocket size={18} />}
               </button>
             )}
+            {(viewMode === 'edit' || viewMode === 'preview') && doc.nodes.length > 0 && (
+              <>
+                <button
+                  onClick={() => printDocument(false)}
+                  className="p-2 rounded-lg transition-all bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                  title="Print"
+                  aria-label="Print"
+                >
+                  <Printer size={18} />
+                </button>
+                <button
+                  onClick={() => printDocument(true)}
+                  className="p-2 rounded-lg transition-all bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                  title="Save as PDF — choose “Save as PDF” as the destination in the dialog"
+                  aria-label="Save as PDF"
+                >
+                  <FileDown size={18} />
+                </button>
+              </>
+            )}
             <button
               onClick={() => setViewMode('graphs')}
               className={cn(
@@ -583,7 +622,7 @@ export default function App() {
         </header>
 
         <div ref={scrollRef} onScroll={handleContentScroll} className={cn(
-          "flex-1 overflow-y-auto bg-zinc-50 dark:bg-zinc-950/50 p-4 md:p-8",
+          "print-root flex-1 overflow-y-auto bg-zinc-50 dark:bg-zinc-950/50 p-4 md:p-8",
           viewMode === 'edit' && "md:pl-20" // Add padding to make room for side buttons
         )}>
           <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
@@ -932,7 +971,7 @@ export default function App() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                     className={cn(
-                      "group relative bg-white dark:bg-zinc-900 rounded-2xl md:rounded-3xl border transition-all duration-300",
+                      "print-node group relative bg-white dark:bg-zinc-900 rounded-2xl md:rounded-3xl border transition-all duration-300",
                       editingNodeId === node.id ? "border-indigo-500 ring-4 ring-indigo-500/10 shadow-2xl" : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-sm"
                     )}
                   >
@@ -951,14 +990,14 @@ export default function App() {
                         <div className="flex items-center gap-2 md:gap-3 min-w-0">
                           <button
                             onClick={() => toggleNodeCollapsed(node.id)}
-                            className="flex-none p-1.5 -ml-1.5 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                            className="print:hidden flex-none p-1.5 -ml-1.5 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                             title={isNodeCollapsed(node) ? "Expand section" : "Collapse section"}
                             aria-label={isNodeCollapsed(node) ? "Expand section" : "Collapse section"}
                             aria-expanded={!isNodeCollapsed(node)}
                           >
                             <ChevronRight size={18} className={cn("transition-transform", !isNodeCollapsed(node) && "rotate-90")} />
                           </button>
-                          <span className="flex-none px-3 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded-full text-[10px] font-bold uppercase tracking-widest border border-zinc-200/50 dark:border-zinc-700/50">{node.type}</span>
+                          <span className="print:hidden flex-none px-3 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded-full text-[10px] font-bold uppercase tracking-widest border border-zinc-200/50 dark:border-zinc-700/50">{node.type}</span>
                           <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight max-md:truncate">{stripTags(node.label) || 'Untitled Node'}</h3>
                         </div>
                         {viewMode === 'edit' && (
@@ -1031,7 +1070,7 @@ export default function App() {
             )}
           </div>
         </div>
-        <MobileBottomNav />
+        <div className="contents print:hidden"><MobileBottomNav /></div>
       </main>
 
       <Sheet
@@ -1065,8 +1104,10 @@ export default function App() {
       {/* Translation Modal */}
       <TranslationModal />
 
-      <AgentModal />
-      <AgentChat />
+      <div className="contents print:hidden">
+        <AgentModal />
+        <AgentChat />
+      </div>
 
       {/* Slide-over Editor */}
       <AnimatePresence>
