@@ -222,6 +222,9 @@ export default function App() {
   // /view: readers can open (and close again) a node the owner stored as collapsed. Local
   // only — a reader never changes the graph, and nothing stored can hide content from them.
   const [viewToggled, setViewToggled] = useState<Set<string>>(() => new Set());
+  // /view: print one node only (Tor Arne, 2026-12-03) — the whole-document print breaks pages
+  // where the browser decides; this prints a single section on its own pages.
+  const [printNodeId, setPrintNodeId] = useState<string | null>(null);
   const toggleInView = (id: string) =>
     setViewToggled(prev => {
       const next = new Set(prev);
@@ -349,6 +352,22 @@ export default function App() {
       window.addEventListener('afterprint', restore);
       window.print();
     };
+    // Print one node: the others and the document header get print:hidden while it prints, the
+    // node prints open even if stored collapsed, and the PDF is named "<graph title> - <node>".
+    const printNode = (node: { id: string; label?: string }) => {
+      const prevTitle = document.title;
+      const name = `${doc.metadata?.title || 'Document'} - ${stripTags(node.label || '') || 'Node'}`;
+      document.title = name.replace(/[\\/:*?"<>|]+/g, '-').trim();
+      const restore = () => {
+        window.removeEventListener('afterprint', restore);
+        document.title = prevTitle;
+        setPrintNodeId(null);
+      };
+      window.addEventListener('afterprint', restore);
+      setPrintNodeId(node.id);
+      // Let React render the print-only state before the dialog takes its snapshot.
+      window.setTimeout(() => window.print(), 50);
+    };
     return (
       <div className="print-root min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-y-auto p-8">
         {canPrintView && (
@@ -395,7 +414,7 @@ export default function App() {
                 </div>
               )}
               {!onlyNodeId && (
-              <header className="mb-12 text-center">
+              <header className={cn("mb-12 text-center", printNodeId && "print:hidden")}>
                 <h1 className="text-4xl font-bold mb-4">{doc.metadata?.title || 'Knowledge Graph'}</h1>
                 {doc.metadata?.metaArea && (
                   <span className="px-3 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-bold uppercase tracking-widest">
@@ -407,21 +426,36 @@ export default function App() {
               {doc.nodes
                 .filter(node => (onlyNodeId ? node.id === onlyNodeId : node.visible))
                 .map((node) => {
-                  const closed = isNodeCollapsed(node) !== viewToggled.has(node.id);
+                  const printingThis = printNodeId === node.id;
+                  const closed = !printingThis && isNodeCollapsed(node) !== viewToggled.has(node.id);
+                  const printBtn = canPrintView && (
+                    <button
+                      onClick={() => printNode(node)}
+                      className="print:hidden flex-none ml-auto p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                      title="Print this section only, or save it as PDF"
+                      aria-label={`Print ${stripTags(node.label) || 'section'}`}
+                    >
+                      <Printer size={16} />
+                    </button>
+                  );
                   return (
-                  <div key={node.id} className="print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-[8mm] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm">
+                  <div key={node.id} className={cn("print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-[8mm] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm", printNodeId && !printingThis && "print:hidden")}>
                     {isNodeCollapsed(node) ? (
-                      <button
-                        onClick={() => toggleInView(node.id)}
-                        className={cn("w-full flex items-center gap-3 text-left", !closed && "mb-6")}
-                        aria-expanded={!closed}
-                      >
-                        <ChevronRight size={18} className={cn("flex-none text-zinc-400 transition-transform", !closed && "rotate-90")} />
-                        <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
-                      </button>
+                      <div className={cn("flex items-center gap-3", !closed && "mb-6")}>
+                        <button
+                          onClick={() => toggleInView(node.id)}
+                          className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                          aria-expanded={!closed}
+                        >
+                          <ChevronRight size={18} className={cn("print:hidden flex-none text-zinc-400 transition-transform", !closed && "rotate-90")} />
+                          <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
+                        </button>
+                        {printBtn}
+                      </div>
                     ) : (
                       <div className="flex items-center gap-3 mb-6">
                         <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
+                        {printBtn}
                       </div>
                     )}
                     {!closed && <NodeRenderer node={node} />}
