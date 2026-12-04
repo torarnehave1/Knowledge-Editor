@@ -1015,17 +1015,19 @@ export const useStore = create<AppState>()(
       },
 
       publishSEOPage: async (seoData) => {
-        const { currentGraphId, doc } = get();
+        const { currentGraphId, doc, graphWorld } = get();
         if (!currentGraphId) return;
 
         set({ seoStatus: 'generating' });
         try {
-          // 1. Generate the static page
+          // 1. Generate the static page. A graph stored in a World is published on that World's own
+          // SEO host (seo.<World domain>); seo-worker checks the graph really lives there.
           const payload = {
             graphId: currentGraphId,
             ...seoData,
             graphData: doc,
-            createdByApp: "knowledge-editor"
+            createdByApp: "knowledge-editor",
+            ...(graphWorld ? { host: `seo.${graphWorld}` } : {})
           };
           const genResult = await knowledgeService.generateSEOPage(payload);
 

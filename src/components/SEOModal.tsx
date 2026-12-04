@@ -23,8 +23,12 @@ export default function SEOModal() {
     publishSEOPage,
     generateSEODescription,
     generateSEOKeywords,
-    currentGraphId
+    currentGraphId,
+    graphWorld
   } = useStore();
+  // A graph stored in a World is published on that World's own host, seo.<World domain>.
+  const seoHost = graphWorld ? `seo.${graphWorld}` : 'seo.vegvisr.org';
+  const siteDomain = graphWorld || 'vegvisr.org';
 
   const [slug, setSlug] = useState('');
   const [title, setTitle] = useState('');
@@ -125,7 +129,7 @@ export default function SEOModal() {
             </div>
             <div>
               <h2 className="text-xl font-bold text-zinc-900 dark:text-white">SEO & Social Optimization</h2>
-              <p className="text-xs text-zinc-500 font-medium">Generate a high-performance static page for search engines</p>
+              <p className="text-xs text-zinc-500 font-medium">Generate a high-performance static page for search engines on <span className="font-mono">{seoHost}</span></p>
             </div>
           </div>
           <button 
@@ -213,6 +217,7 @@ export default function SEOModal() {
                       placeholder="norse-mythology-guide"
                     />
                   </div>
+                  <p className="text-[10px] text-zinc-400 font-mono mt-1 truncate">https://{seoHost}/graph/{slug || '…'}</p>
                   {!isValidSlug && <p className="text-[10px] text-red-500 font-bold mt-1 uppercase tracking-widest">Lowercase, numbers, and hyphens only</p>}
                 </div>
 
@@ -322,7 +327,7 @@ export default function SEOModal() {
                       )}
                     </div>
                     <div className="p-4 bg-zinc-50 dark:bg-zinc-800/50 border-t border-zinc-200 dark:border-zinc-800">
-                      <p className="text-[10px] text-zinc-500 uppercase tracking-widest mb-1">VEGVISR.ORG</p>
+                      <p className="text-[10px] text-zinc-500 uppercase tracking-widest mb-1">{siteDomain.toUpperCase()}</p>
                       <h4 className="font-bold text-zinc-900 dark:text-white truncate mb-1">{title || 'Page Title'}</h4>
                       <p className="text-xs text-zinc-500 line-clamp-2">{description || 'Page description will appear here...'}</p>
                     </div>
@@ -345,7 +350,7 @@ export default function SEOModal() {
                     <div className="p-4 flex flex-col justify-center">
                       <h4 className="font-bold text-sm text-zinc-900 dark:text-white truncate mb-1">{title || 'Page Title'}</h4>
                       <p className="text-xs text-zinc-500 line-clamp-2 mb-1">{description || 'Page description will appear here...'}</p>
-                      <p className="text-[10px] text-zinc-400">vegvisr.org</p>
+                      <p className="text-[10px] text-zinc-400">{siteDomain}</p>
                     </div>
                   </div>
                 </div>
