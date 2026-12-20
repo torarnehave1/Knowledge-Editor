@@ -381,9 +381,31 @@ export default function NodeRenderer({ node, editable = false }: NodeRendererPro
 
   const getYouTubeId = (url: string) => {
     if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+    const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|shorts\/|live\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     return (match && match[2].length === 11) ? match[2] : null;
+  };
+
+  const getYouTubePlaylistId = (url: string) => {
+    if (!url) return null;
+    const match = url.replace(/&amp;/g, '&').match(/[?&]list=([^&\n#]+)/);
+    return match ? match[1] : null;
+  };
+
+  const toYouTubeEmbedUrl = (url: string) => {
+    if (!url) return null;
+    const cleaned = url.trim().replace(/&amp;/g, '&');
+    const videoId = getYouTubeId(cleaned);
+    const playlistId = getYouTubePlaylistId(cleaned);
+    if (videoId) {
+      return playlistId
+        ? `https://www.youtube.com/embed/${videoId}?list=${playlistId}`
+        : `https://www.youtube.com/embed/${videoId}`;
+    }
+    if (playlistId) {
+      return `https://www.youtube.com/embed?listType=playlist&list=${playlistId}`;
+    }
+    return cleaned.includes('embed') ? cleaned : null;
   };
 
   if (node.type === 'audio' && node.path) {
@@ -538,13 +560,14 @@ export default function NodeRenderer({ node, editable = false }: NodeRendererPro
     // MCP), the ![YOUTUBE src=…] macro in the label (canonical frontend form, path null),
     // then the source list. A node with path null used to show no player here at all.
     const labelSrc = (node.label || '').match(/!\[YOUTUBE src=(.*?)\]/)?.[1] || '';
-    const biblSrc = (Array.isArray(node.bibl) ? node.bibl : []).find((u: string) => getYouTubeId(u)) || '';
+    const biblSrc = (Array.isArray(node.bibl) ? node.bibl : []).find((u: string) => getYouTubeId(u) || getYouTubePlaylistId(u)) || '';
     const source = node.path || labelSrc || biblSrc;
     const videoId = getYouTubeId(source);
-    const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : (source.includes('embed') ? source : null);
+    const playlistId = getYouTubePlaylistId(source);
+    const embedUrl = toYouTubeEmbedUrl(source);
     // The label macro is the player, not text: when the info also embeds the same video,
     // skip the second player.
-    const infoHasPlayer = !!videoId && (node.info || '').includes(videoId) && /\[YOUTUBE src=/.test(node.info || '');
+    const infoHasPlayer = ((!!videoId && (node.info || '').includes(videoId)) || (!!playlistId && (node.info || '').includes(playlistId))) && /\[YOUTUBE src=/.test(node.info || '');
 
     if (embedUrl && !infoHasPlayer) {
       return (
@@ -746,8 +769,7 @@ export default function NodeRenderer({ node, editable = false }: NodeRendererPro
 
     // Handle ![YOUTUBE src=...]title[END YOUTUBE]
     processed = processed.replace(/!\[YOUTUBE src=(.*?)\](.*?)\[END YOUTUBE\]/g, (_, src, title) => {
-      const videoId = getYouTubeId(src);
-      const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : src;
+      const embedUrl = toYouTubeEmbedUrl(src) || src;
       return `\n\n<div class="my-6 rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-lg bg-black aspect-video"><iframe src="${embedUrl}" title="${title}" class="w-full h-full border-none" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe></div>\n\n`;
     });
 
