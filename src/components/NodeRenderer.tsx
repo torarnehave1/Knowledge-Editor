@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import { Node } from '../types';
-import { Music, Play, Pause, Volume2, SkipBack, SkipForward, Activity, Film, Maximize2, Minus, Plus, X } from 'lucide-react';
+import { Music, Play, Pause, Volume2, SkipBack, SkipForward, Activity, Film, Instagram, Maximize2, Minus, Plus, X } from 'lucide-react';
 import { resolveRealtimeVideoUrl, resolveCloudflareVideo } from '../services/realtimeVideos';
 import { RegisteredTypeNode, useApprovedTypes } from '../lib/vegvisrNode';
 import { withContactScript } from './HtmlFullPageModal';
@@ -309,6 +309,84 @@ function AlbumVideo({ node, renderInfo }: { node: Node; renderInfo: () => React.
   );
 }
 
+// instagram-post: an Instagram post, reel or IGTV embed — parity with vegvisr-frontend
+// GNewInstagramNode.vue, except that permalinks carrying the username
+// (instagram.com/<username>/reel/<shortcode>/) resolve too; the frontend's pattern only
+// accepts instagram.com/<kind>/<shortcode>/.
+const INSTAGRAM_DEFAULT_HEIGHT = 640;
+// ![INSTAGRAM src=…] … [END INSTAGRAM] element form in the label (same as the frontend).
+const INSTAGRAM_ELEMENT_RE = /!\[INSTAGRAM\s+([^\]]*)\]([\s\S]*?)\[END\s+INSTAGRAM\]/;
+const INSTAGRAM_PERMALINK_RE = /instagram\.com\/(?:(?!(?:p|reel|reels|tv|embed)\/)[A-Za-z0-9._]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i;
+
+// Canonical permalink + /embed/ URL, or null when the text holds no Instagram post.
+// Query strings (?igsh=…, ?igsi=…) and fragments are dropped by only keeping kind + shortcode;
+// "reels" is normalised to "reel".
+function parseInstagram(raw: unknown): { permalink: string; embedUrl: string } | null {
+  if (!raw) return null;
+  const m = String(raw).trim().match(INSTAGRAM_PERMALINK_RE);
+  if (!m) return null;
+  const kind = m[1].toLowerCase() === 'reels' ? 'reel' : m[1].toLowerCase();
+  const permalink = `https://www.instagram.com/${kind}/${m[2]}/`;
+  return { permalink, embedUrl: `${permalink}embed/` };
+}
+
+function InstagramPost({ node, renderInfo }: { node: Node; renderInfo: () => React.ReactNode }) {
+  // Source order as in the frontend: path first, then the element form / a bare URL in the label.
+  let ig = parseInstagram(node.path);
+  if (!ig) {
+    const label = node.label || '';
+    const el = label.match(INSTAGRAM_ELEMENT_RE);
+    const src = el ? /src=(\S+)/.exec(el[1])?.[1] : undefined;
+    ig = parseInstagram(src) || parseInstagram(label);
+  }
+  // imageHeight is a string and defaults to '100%' on new nodes, so anything that is not a
+  // positive pixel value falls back to 640 (as the frontend does).
+  const hs = String(node.imageHeight ?? '');
+  const parsedHeight = parseInt(hs, 10);
+  const height = /^\s*\d+\s*(px)?\s*$/i.test(hs) && parsedHeight > 0 ? parsedHeight : INSTAGRAM_DEFAULT_HEIGHT;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col items-center">
+        {ig ? (
+          <div className="w-full max-w-[540px] rounded-lg overflow-hidden shadow-md bg-white">
+            <iframe
+              src={ig.embedUrl}
+              title={node.label || 'Instagram post'}
+              className="block w-full border-0"
+              style={{ height: `${height}px` }}
+              scrolling="no"
+              allowTransparency
+              allow="encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <div className="w-full max-w-[540px] py-12 rounded-2xl border-2 border-dashed border-zinc-200 dark:border-zinc-800 flex flex-col items-center justify-center text-zinc-400 gap-2 text-center px-6">
+            <Instagram size={24} className="opacity-50" />
+            <p className="text-sm font-medium">{node.path ? 'Not a valid Instagram URL' : 'No Instagram URL set'}</p>
+            <p className="text-xs">
+              Edit this section and paste a post or reel permalink, for example{' '}
+              <code>https://www.instagram.com/reel/ABC123/</code>.
+            </p>
+          </div>
+        )}
+        {ig && (
+          <a
+            href={ig.permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 text-sm text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 underline-offset-2 hover:underline"
+          >
+            View on Instagram ↗
+          </a>
+        )}
+      </div>
+      {renderInfo()}
+    </div>
+  );
+}
+
 export default function NodeRenderer({ node, editable = false }: NodeRendererProps) {
   // Types with an approved renderer in graph_system_registry (the rendering engine). Called before
   // any early return, as hooks must be.
@@ -592,6 +670,10 @@ export default function NodeRenderer({ node, editable = false }: NodeRendererPro
 
   if (node.type === 'album-video') {
     return <AlbumVideo node={node} renderInfo={renderInfo} />;
+  }
+
+  if (node.type === 'instagram-post') {
+    return <InstagramPost node={node} renderInfo={renderInfo} />;
   }
 
   // kurs-steg: one step of a course (agent-worker world-course.js). A video step carries the

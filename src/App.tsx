@@ -20,7 +20,7 @@ import { checkMilestonePlan } from './lib/milestonePlan';
 
 // Media nodes render from `path`, not `info` — no "add content" placeholder.
 // kurs-steg: a video step has its video in `path` and an empty info, like realtime-video.
-const MEDIA_NODE_TYPES = ['realtime-video', 'album-video', 'kurs-steg', 'cloudflare-video', 'youtube-video', 'audio', 'audio-visualizer'];
+const MEDIA_NODE_TYPES = ['realtime-video', 'album-video', 'kurs-steg', 'cloudflare-video', 'youtube-video', 'instagram-post', 'audio', 'audio-visualizer'];
 
 import ReorderModal from './components/ReorderModal';
 import SEOModal from './components/SEOModal';

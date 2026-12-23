@@ -80,6 +80,7 @@ const TYPE_LABELS: Record<string, string> = {
   'audio': 'Audio',
   'realtime-video': 'Realtime Video',
   'album-video': 'Album Video',
+  'instagram-post': 'Instagram Post',
   'kursbeskrivelse': 'Kursbeskrivelse',
   'kurs-steg': 'Kurssteg',
   'cloudflare-video': 'Cloudflare Video',
@@ -614,6 +615,41 @@ export default function NodeEditor() {
             <p className="text-[10px] text-zinc-500">
               The full URL of a video in a Photos album (mp4, m4v, webm or mov). Anyone who can see this graph can play it, also when the album is private.
             </p>
+          </div>
+        )}
+
+        {editedNode.type === 'instagram-post' && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Instagram URL</label>
+              <input
+                type="text"
+                name="path"
+                value={editedNode.path || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEditedNode(prev => prev ? ({ ...prev, path: val }) : null);
+                }}
+                placeholder="https://www.instagram.com/reel/ABC123/"
+                className="w-full p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+              <p className="text-[10px] text-zinc-500">A post, reel or IGTV permalink (instagram.com/p/…, /reel/… or /tv/…, with or without the username in the path).</p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Embed Height (px)</label>
+              <input
+                type="text"
+                name="imageHeight"
+                value={editedNode.imageHeight || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEditedNode(prev => prev ? ({ ...prev, imageHeight: val }) : null);
+                }}
+                placeholder="640"
+                className="w-full p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+              <p className="text-[10px] text-zinc-500">Height of the Instagram embed in pixels. Empty or 100% uses 640.</p>
+            </div>
           </div>
         )}
 
