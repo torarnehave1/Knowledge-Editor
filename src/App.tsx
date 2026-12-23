@@ -1,7 +1,7 @@
 import { sortNodesByOrder } from './utils/nodeOrder';
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Edit2, Trash2, MoreHorizontal, ChevronUp, ChevronDown, ChevronRight, Eye, EyeOff, Code, Plus, Save, Loader2, Database, List, Check, AlertCircle, X, Search, Activity, RotateCcw, Globe, History, Star, ImageOff, Rocket, CheckCircle2, Printer, FileDown } from 'lucide-react';
+import { Edit2, Trash2, MoreHorizontal, ChevronUp, ChevronDown, ChevronRight, Eye, EyeOff, Code, Plus, Save, Loader2, Database, List, Check, AlertCircle, X, Search, Activity, RotateCcw, Globe, History, Star, ImageOff, Rocket, CheckCircle2, Printer, FileDown, Maximize2 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -12,6 +12,7 @@ import Sidebar from './components/Sidebar';
 import { MobileHeader, MobileBottomNav, Sheet, SheetAction } from './components/MobileChrome';
 import NodeEditor from './components/NodeEditor';
 import NodeRenderer from './components/NodeRenderer';
+import { HtmlFullPageModal } from './components/HtmlFullPageModal';
 import { useApprovedTypes } from './lib/vegvisrNode';
 import FrontPageView from './components/FrontPageView';
 import MilestoneView from './components/MilestoneView';
@@ -225,6 +226,9 @@ export default function App() {
   // /view: print one node only (Tor Arne, 2026-12-03) — the whole-document print breaks pages
   // where the browser decides; this prints a single section on its own pages.
   const [printNodeId, setPrintNodeId] = useState<string | null>(null);
+  // Full-page overlay for html-node (Tor Arne, 2026-12-23): opens an html-node edge-to-edge
+  // from both /view and the Editor page (Edit & Preview).
+  const [fullPageNode, setFullPageNode] = useState<Node | null>(null);
   const toggleInView = (id: string) =>
     setViewToggled(prev => {
       const next = new Set(prev);
@@ -430,13 +434,33 @@ export default function App() {
                   const closed = !printingThis && isNodeCollapsed(node) !== viewToggled.has(node.id);
                   const printBtn = canPrintView && (
                     <button
+                      type="button"
+                      data-action="print-node"
                       onClick={() => printNode(node)}
-                      className="print:hidden flex-none ml-auto p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                      className="print:hidden flex-none p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                       title="Print this section only, or save it as PDF"
                       aria-label={`Print ${stripTags(node.label) || 'section'}`}
                     >
                       <Printer size={16} />
                     </button>
+                  );
+                  const fullViewBtn = node.type === 'html-node' && !!node.info && (
+                    <button
+                      type="button"
+                      data-action="fullview-html"
+                      onClick={() => setFullPageNode(node)}
+                      className="print:hidden flex-none p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      title="View HTML page full screen"
+                      aria-label={`Full-page view of ${stripTags(node.label) || 'HTML section'}`}
+                    >
+                      <Maximize2 size={16} />
+                    </button>
+                  );
+                  const cardActions = (printBtn || fullViewBtn) && (
+                    <div className="print:hidden flex flex-none items-center gap-1 ml-auto">
+                      {printBtn}
+                      {fullViewBtn}
+                    </div>
                   );
                   return (
                   <div key={node.id} className={cn("print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-[8mm] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm", printNodeId && !printingThis && "print:hidden")}>
@@ -450,12 +474,12 @@ export default function App() {
                           <ChevronRight size={18} className={cn("print:hidden flex-none text-zinc-400 transition-transform", !closed && "rotate-90")} />
                           <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
                         </button>
-                        {printBtn}
+                        {cardActions}
                       </div>
                     ) : (
                       <div className="flex items-center gap-3 mb-6">
                         <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
-                        {printBtn}
+                        {cardActions}
                       </div>
                     )}
                     {!closed && <NodeRenderer node={node} />}
@@ -465,6 +489,7 @@ export default function App() {
             </>
           )}
         </div>
+        <HtmlFullPageModal node={fullPageNode} onClose={() => setFullPageNode(null)} />
       </div>
     );
   }
@@ -1064,41 +1089,67 @@ export default function App() {
                           <span className="print:hidden flex-none px-3 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded-full text-[10px] font-bold uppercase tracking-widest border border-zinc-200/50 dark:border-zinc-700/50">{node.type}</span>
                           <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight max-md:truncate">{stripTags(node.label) || 'Untitled Node'}</h3>
                         </div>
-                        {viewMode === 'edit' && (
-                          <div className="flex flex-none md:gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={() => toggleNodeVisibility(node.id)}
-                              className={cn(
-                                "p-[13px] md:p-2 rounded-xl transition-colors",
-                                node.visible ? "text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/30" : "text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                              )}
-                              title={node.visible ? "Visible in Preview" : "Hidden in Preview"}
-                              aria-label={node.visible ? "Visible in Preview" : "Hidden in Preview"}
-                            >
-                              {node.visible ? <Eye size={18} /> : <EyeOff size={18} />}
-                            </button>
-                            <button
-                              onClick={() => setEditingNodeId(node.id)}
-                              className="p-[13px] md:p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                              aria-label="Edit section"
-                            >
-                              <Edit2 size={18} />
-                            </button>
-                            <button
-                              onClick={() => deleteNode(node.id)}
-                              className="hidden md:block p-2 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl text-zinc-500 hover:text-red-600 transition-colors"
-                            >
-                              <Trash2 size={18} />
-                            </button>
-                            <button
-                              onClick={() => setNodeMenuId(node.id)}
-                              className="md:hidden p-[13px] rounded-xl text-zinc-500 active:bg-zinc-100 dark:active:bg-zinc-800"
-                              aria-label="Section actions: move, delete"
-                            >
-                              <MoreHorizontal size={18} />
-                            </button>
-                          </div>
-                        )}
+                        <div className="print:hidden flex flex-none items-center gap-1 md:gap-2">
+                          {node.type === 'html-node' && !!node.info && (
+                            <>
+                              <button
+                                type="button"
+                                data-action="print-node"
+                                onClick={() => printDocument(false)}
+                                className="p-[13px] md:p-2 rounded-xl text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                                title="Print document"
+                                aria-label={`Print ${stripTags(node.label) || 'HTML section'}`}
+                              >
+                                <Printer size={18} />
+                              </button>
+                              <button
+                                type="button"
+                                data-action="fullview-html"
+                                onClick={() => setFullPageNode(node)}
+                                className="p-[13px] md:p-2 rounded-xl text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                                title="View HTML page full screen"
+                                aria-label={`Full-page view of ${stripTags(node.label) || 'HTML section'}`}
+                              >
+                                <Maximize2 size={18} />
+                              </button>
+                            </>
+                          )}
+                          {viewMode === 'edit' && (
+                            <div className="flex flex-none md:gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={() => toggleNodeVisibility(node.id)}
+                                className={cn(
+                                  "p-[13px] md:p-2 rounded-xl transition-colors",
+                                  node.visible ? "text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/30" : "text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                )}
+                                title={node.visible ? "Visible in Preview" : "Hidden in Preview"}
+                                aria-label={node.visible ? "Visible in Preview" : "Hidden in Preview"}
+                              >
+                                {node.visible ? <Eye size={18} /> : <EyeOff size={18} />}
+                              </button>
+                              <button
+                                onClick={() => setEditingNodeId(node.id)}
+                                className="p-[13px] md:p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                                aria-label="Edit section"
+                              >
+                                <Edit2 size={18} />
+                              </button>
+                              <button
+                                onClick={() => deleteNode(node.id)}
+                                className="hidden md:block p-2 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl text-zinc-500 hover:text-red-600 transition-colors"
+                              >
+                                <Trash2 size={18} />
+                              </button>
+                              <button
+                                onClick={() => setNodeMenuId(node.id)}
+                                className="md:hidden p-[13px] rounded-xl text-zinc-500 active:bg-zinc-100 dark:active:bg-zinc-800"
+                                aria-label="Section actions: move, delete"
+                              >
+                                <MoreHorizontal size={18} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {!isNodeCollapsed(node) && (
@@ -1321,6 +1372,7 @@ export default function App() {
         )}
       </AnimatePresence>
       </div>
+      <HtmlFullPageModal node={fullPageNode} onClose={() => setFullPageNode(null)} />
     </div>
   );
 }
