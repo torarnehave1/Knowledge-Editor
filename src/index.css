@@ -32,6 +32,17 @@
   height: 8px;
 }
 
+/* In-view search highlights (CSS Custom Highlight API — zero DOM mutation) */
+::highlight(view-search) {
+  background-color: #fef08a;
+  color: #18181b;
+}
+
+::highlight(view-search-active) {
+  background-color: #f59e0b;
+  color: #18181b;
+}
+
 ::-webkit-scrollbar-track {
   @apply bg-transparent;
 }

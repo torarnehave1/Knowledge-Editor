@@ -13,6 +13,14 @@ import { MobileHeader, MobileBottomNav, Sheet, SheetAction } from './components/
 import NodeEditor from './components/NodeEditor';
 import NodeRenderer from './components/NodeRenderer';
 import { HtmlFullPageModal } from './components/HtmlFullPageModal';
+import {
+  ViewSearchBar,
+  applyViewHighlights,
+  clearViewHighlights,
+  collectSearchRanges,
+  nodeMatchesViewQuery,
+  scrollRangeIntoView,
+} from './components/ViewSearchBar';
 import { useApprovedTypes } from './lib/vegvisrNode';
 import FrontPageView from './components/FrontPageView';
 import MilestoneView from './components/MilestoneView';
@@ -229,6 +237,51 @@ export default function App() {
   // Full-page overlay for html-node (Tor Arne, 2026-12-23): opens an html-node edge-to-edge
   // from both /view and the Editor page (Edit & Preview).
   const [fullPageNode, setFullPageNode] = useState<Node | null>(null);
+  // /view in-page term search (Tor Arne, 2026-12-29): filters sections and highlights matches.
+  const [viewSearchQuery, setViewSearchQuery] = useState('');
+  const [viewSearchFilterSections, setViewSearchFilterSections] = useState(true);
+  const [viewMatchCount, setViewMatchCount] = useState(0);
+  const [viewActiveMatch, setViewActiveMatch] = useState(0);
+  const viewContentRef = useRef<HTMLDivElement>(null);
+  const viewSearchRangesRef = useRef<Range[]>([]);
+
+  useEffect(() => {
+    if (!isViewMode || onlyNodeId) {
+      clearViewHighlights();
+      return;
+    }
+    const q = viewSearchQuery.trim();
+    if (!q || !viewContentRef.current) {
+      viewSearchRangesRef.current = [];
+      setViewMatchCount(0);
+      setViewActiveMatch(0);
+      clearViewHighlights();
+      return;
+    }
+    // Wait one frame so newly filtered/expanded nodes have painted into the DOM.
+    const raf = window.requestAnimationFrame(() => {
+      if (!viewContentRef.current) return;
+      const ranges = collectSearchRanges(viewContentRef.current, q);
+      viewSearchRangesRef.current = ranges;
+      setViewMatchCount(ranges.length);
+      const nextIdx = ranges.length > 0 ? 0 : -1;
+      setViewActiveMatch(nextIdx >= 0 ? nextIdx : 0);
+      applyViewHighlights(ranges, nextIdx);
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      clearViewHighlights();
+    };
+  }, [isViewMode, onlyNodeId, viewSearchQuery, viewSearchFilterSections, doc.nodes, viewToggled, currentGraphId]);
+
+  const jumpToViewMatch = (delta: number) => {
+    const ranges = viewSearchRangesRef.current;
+    if (ranges.length === 0) return;
+    const nextIdx = (viewActiveMatch + delta + ranges.length) % ranges.length;
+    setViewActiveMatch(nextIdx);
+    applyViewHighlights(ranges, nextIdx);
+    scrollRangeIntoView(ranges[nextIdx]);
+  };
   const toggleInView = (id: string) =>
     setViewToggled(prev => {
       const next = new Set(prev);
@@ -418,7 +471,7 @@ export default function App() {
                 </div>
               )}
               {!onlyNodeId && (
-              <header className={cn("mb-12 text-center", printNodeId && "print:hidden")}>
+              <header className={cn("mb-8 text-center", printNodeId && "print:hidden")}>
                 <h1 className="text-4xl font-bold mb-4">{doc.metadata?.title || 'Knowledge Graph'}</h1>
                 {doc.metadata?.metaArea && (
                   <span className="px-3 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-bold uppercase tracking-widest">
@@ -427,65 +480,102 @@ export default function App() {
                 )}
               </header>
               )}
-              {doc.nodes
-                .filter(node => (onlyNodeId ? node.id === onlyNodeId : node.visible))
-                .map((node) => {
-                  const printingThis = printNodeId === node.id;
-                  const closed = !printingThis && isNodeCollapsed(node) !== viewToggled.has(node.id);
-                  const printBtn = canPrintView && (
-                    <button
-                      type="button"
-                      data-action="print-node"
-                      onClick={() => printNode(node)}
-                      className="print:hidden flex-none p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                      title="Print this section only, or save it as PDF"
-                      aria-label={`Print ${stripTags(node.label) || 'section'}`}
-                    >
-                      <Printer size={16} />
-                    </button>
-                  );
-                  const fullViewBtn = node.type === 'html-node' && !!node.info && (
-                    <button
-                      type="button"
-                      data-action="fullview-html"
-                      onClick={() => setFullPageNode(node)}
-                      className="print:hidden flex-none p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                      title="View HTML page full screen"
-                      aria-label={`Full-page view of ${stripTags(node.label) || 'HTML section'}`}
-                    >
-                      <Maximize2 size={16} />
-                    </button>
-                  );
-                  const cardActions = (printBtn || fullViewBtn) && (
-                    <div className="print:hidden flex flex-none items-center gap-1 ml-auto">
-                      {printBtn}
-                      {fullViewBtn}
-                    </div>
-                  );
-                  return (
-                  <div key={node.id} className={cn("print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-[8mm] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm", printNodeId && !printingThis && "print:hidden")}>
-                    {isNodeCollapsed(node) ? (
-                      <div className={cn("flex items-center gap-3", !closed && "mb-6")}>
-                        <button
-                          onClick={() => toggleInView(node.id)}
-                          className="flex-1 min-w-0 flex items-center gap-3 text-left"
-                          aria-expanded={!closed}
-                        >
-                          <ChevronRight size={18} className={cn("print:hidden flex-none text-zinc-400 transition-transform", !closed && "rotate-90")} />
-                          <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
-                        </button>
-                        {cardActions}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-3 mb-6">
-                        <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
-                        {cardActions}
-                      </div>
+              {(() => {
+                const visibleNodes = doc.nodes.filter(node => (onlyNodeId ? node.id === onlyNodeId : node.visible));
+                const trimmedViewQuery = viewSearchQuery.trim();
+                const matchedIds = trimmedViewQuery
+                  ? new Set(visibleNodes.filter(n => nodeMatchesViewQuery(n, trimmedViewQuery)).map(n => n.id))
+                  : null;
+                const displayNodes = matchedIds && viewSearchFilterSections
+                  ? visibleNodes.filter(n => matchedIds.has(n.id))
+                  : visibleNodes;
+                return (
+                  <>
+                    {!onlyNodeId && visibleNodes.length > 0 && (
+                      <ViewSearchBar
+                        query={viewSearchQuery}
+                        onQueryChange={setViewSearchQuery}
+                        filterSections={viewSearchFilterSections}
+                        onToggleFilterSections={() => setViewSearchFilterSections(v => !v)}
+                        matchCount={viewMatchCount}
+                        activeMatchIndex={viewActiveMatch}
+                        matchedSectionCount={matchedIds ? matchedIds.size : visibleNodes.length}
+                        totalSectionCount={visibleNodes.length}
+                        onPrev={() => jumpToViewMatch(-1)}
+                        onNext={() => jumpToViewMatch(1)}
+                      />
                     )}
-                    {!closed && <NodeRenderer node={node} />}
-                  </div>
-                  );
-                })}
+                    <div ref={viewContentRef} className="space-y-8">
+                      {displayNodes.length === 0 && trimmedViewQuery ? (
+                        <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                          No sections match <span className="font-semibold text-zinc-900 dark:text-zinc-100">"{trimmedViewQuery}"</span>.
+                        </div>
+                      ) : (
+                        displayNodes.map((node) => {
+                          const printingThis = printNodeId === node.id;
+                          const matchedThis = !!matchedIds && matchedIds.has(node.id);
+                          const closed = !printingThis && !matchedThis && isNodeCollapsed(node) !== viewToggled.has(node.id);
+                          const printBtn = canPrintView && (
+                            <button
+                              type="button"
+                              data-action="print-node"
+                              data-view-search-ignore="true"
+                              onClick={() => printNode(node)}
+                              className="print:hidden flex-none p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                              title="Print this section only, or save it as PDF"
+                              aria-label={`Print ${stripTags(node.label) || 'section'}`}
+                            >
+                              <Printer size={16} />
+                            </button>
+                          );
+                          const fullViewBtn = node.type === 'html-node' && !!node.info && (
+                            <button
+                              type="button"
+                              data-action="fullview-html"
+                              data-view-search-ignore="true"
+                              onClick={() => setFullPageNode(node)}
+                              className="print:hidden flex-none p-2 rounded-lg text-zinc-400 hover:text-indigo-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                              title="View HTML page full screen"
+                              aria-label={`Full-page view of ${stripTags(node.label) || 'HTML section'}`}
+                            >
+                              <Maximize2 size={16} />
+                            </button>
+                          );
+                          const cardActions = (printBtn || fullViewBtn) && (
+                            <div data-view-search-ignore="true" className="print:hidden flex flex-none items-center gap-1 ml-auto">
+                              {printBtn}
+                              {fullViewBtn}
+                            </div>
+                          );
+                          return (
+                          <div key={node.id} className={cn("print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-[8mm] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 shadow-sm", printNodeId && !printingThis && "print:hidden")}>
+                            {isNodeCollapsed(node) ? (
+                              <div className={cn("flex items-center gap-3", !closed && "mb-6")}>
+                                <button
+                                  onClick={() => toggleInView(node.id)}
+                                  className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                                  aria-expanded={!closed}
+                                >
+                                  <ChevronRight size={18} className={cn("print:hidden flex-none text-zinc-400 transition-transform", !closed && "rotate-90")} />
+                                  <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
+                                </button>
+                                {cardActions}
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-3 mb-6">
+                                <h3 className="font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">{stripTags(node.label) || 'Untitled Node'}</h3>
+                                {cardActions}
+                              </div>
+                            )}
+                            {!closed && <NodeRenderer node={node} />}
+                          </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </>
           )}
         </div>
