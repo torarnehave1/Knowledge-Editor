@@ -238,7 +238,8 @@ export default function App() {
   // from both /view and the Editor page (Edit & Preview).
   const [fullPageNode, setFullPageNode] = useState<Node | null>(null);
   // /view in-page term search (Tor Arne, 2026-12-29): filters sections and highlights matches.
-  const [viewSearchQuery, setViewSearchQuery] = useState('');
+  // Supports ?q=<term> in the URL so links from Garnet chat open pre-filtered and highlighted.
+  const [viewSearchQuery, setViewSearchQuery] = useState(() => (isViewMode ? params.get('q') || '' : ''));
   const [viewSearchFilterSections, setViewSearchFilterSections] = useState(true);
   const [viewMatchCount, setViewMatchCount] = useState(0);
   const [viewActiveMatch, setViewActiveMatch] = useState(0);
